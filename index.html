@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Catch the Falling Items</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: sans-serif;
+      background: linear-gradient(to bottom, #87ceeb 0%, #f0f8ff 100%);
+    }
+
+    #game {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Cloud styling */
+    .cloud {
+      position: absolute;
+      top: 0;
+      background-size: contain;
+      width: 200px;
+      height: 100px;
+      opacity: 0.6;
+      animation: floatClouds 60s linear infinite;
+    }
+
+    @keyframes floatClouds {
+      0% { transform: translateX(-250px); top: 50px; }
+      100% { transform: translateX(110vw); top: 50px; }
+    }
+
+    .cloud:nth-child(2) {
+      top: 100px;
+      animation-delay: 10s;
+      animation-duration: 80s;
+    }
+
+    .cloud:nth-child(3) {
+      top: 180px;
+      animation-delay: 20s;
+      animation-duration: 70s;
+    }
+
+    .basket {
+      position: absolute;
+      bottom: 20px;
+      width: 100px;
+      height: 40px;
+      background-color: #ff8c00;
+      border-radius: 20px;
+    }
+
+    .item {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      font-size: 24px;
+      text-align: center;
+    }
+
+    #score {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 24px;
+      color: #333;
+    }
+
+    #lives {
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      font-size: 24px;
+      color: #333;
+    }
+
+    .life {
+      margin-left: 5px;
+      transition: opacity 0.3s ease;
+    }
+
+    .life.lost {
+      opacity: 0.2;
+    }
+
+    #game-over {
+      position: absolute;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 48px;
+      color: rgb(14, 1, 1);
+      display: none;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    #play-again {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 20px;
+      background-color: #ff8c00;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    #play-again:hover {
+      background-color: #e67e00;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <!-- Floating clouds -->
+    <div class="cloud"></div>
+    <div class="cloud"></div>
+    <div class="cloud"></div>
+
+    <div id="score">Score: 0</div>
+    <div id="lives">
+      <span class="life">⭐</span>
+      <span class="life">⭐</span>
+      <span class="life">⭐</span>
+    </div>
+    <div id="game-over">
+      GAME OVER <br>
+      <span id="motivation"></span><br>
+      <button id="play-again">PLAY AGAIN</button>
+    </div>
+    <div class="basket" id="basket"></div>
+  </div>
+
+  <script>
+    const game = document.getElementById('game');
+    const basket = document.getElementById('basket');
+    const scoreDisplay = document.getElementById('score');
+    const gameOverDisplay = document.getElementById('game-over');
+    const playAgainBtn = document.getElementById('play-again');
+    const motivationText = document.getElementById('motivation');
+
+    const motivationalMessages = [
+      "Don’t give up — champions keep trying!",
+      "Every miss is just practice for the next win!",
+      "Great effort! Now beat your own score!",
+      "Falling down isn’t failure — staying down is.",
+      "Next time, aim for the stars… but dodge the bombs!"
+    ];
+
+    let score, lives, gameOver, basketX, itemInterval;
+
+    function startGame() {
+      score = 0;
+      lives = 3;
+      gameOver = false;
+      scoreDisplay.textContent = 'Score: ' + score;
+      gameOverDisplay.style.display = 'none';
+      basketX = window.innerWidth / 2 - 50;
+      basket.style.left = basketX + "px";
+
+      // Reset stars
+      document.querySelectorAll('.item').forEach(item => item.remove());
+      document.querySelectorAll('.life').forEach(star => star.classList.remove('lost'));
+
+      clearInterval(itemInterval);
+      itemInterval = setInterval(createItem, 1000);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (gameOver) return;
+      if (e.key === 'ArrowLeft') {
+        basketX -= 30;
+        if (basketX < 0) basketX = 0;
+      }
+      if (e.key === 'ArrowRight') {
+        basketX += 30;
+        if (basketX > window.innerWidth - 100) basketX = window.innerWidth - 100;
+      }
+      basket.style.left = basketX + 'px';
+    });
+
+    function createItem() {
+      if (gameOver) return;
+
+      const item = document.createElement('div');
+      item.classList.add('item');
+
+      const isBomb = Math.random() < 0.3;
+      item.textContent = isBomb ? '💣' : '⭐';
+      item.dataset.type = isBomb ? 'bomb' : 'star';
+
+      item.style.left = Math.random() * (window.innerWidth - 30) + 'px';
+      item.style.top = '0px';
+      game.appendChild(item);
+
+      let itemY = 0;
+      const fallInterval = setInterval(() => {
+        if (gameOver) {
+          clearInterval(fallInterval);
+          item.remove();
+          return;
+        }
+
+        itemY += 5;
+        item.style.top = itemY + 'px';
+
+        const itemRect = item.getBoundingClientRect();
+        const basketRect = basket.getBoundingClientRect();
+
+        if (
+          itemRect.bottom >= basketRect.top &&
+          itemRect.left < basketRect.right &&
+          itemRect.right > basketRect.left
+        ) {
+          if (item.dataset.type === 'star') {
+            score++;
+            scoreDisplay.textContent = 'Score: ' + score;
+          } else if (item.dataset.type === 'bomb') {
+            endGame();
+          }
+          item.remove();
+          clearInterval(fallInterval);
+        }
+
+        if (itemY > window.innerHeight) {
+          if (item.dataset.type === 'star') {
+            loseLife();
+          }
+          item.remove();
+          clearInterval(fallInterval);
+        }
+      }, 20);
+    }
+
+    function loseLife() {
+      if (lives > 0) {
+        const stars = document.querySelectorAll('.life');
+        stars[3 - lives].classList.add('lost');
+        lives--;
+        if (lives === 0) {
+          endGame();
+        }
+      }
+    }
+
+    function endGame() {
+      gameOver = true;
+      motivationText.textContent = motivationalMessages[Math.floor(Math.random() * motivationalMessages.length)];
+      gameOverDisplay.style.display = 'block';
+      clearInterval(itemInterval);
+    }
+
+    playAgainBtn.addEventListener('click', () => {
+      startGame();
+    });
+
+    startGame();
+  </script>
+</body>
+</html>
